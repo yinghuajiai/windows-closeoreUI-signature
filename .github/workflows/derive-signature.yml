@@ -15,9 +15,10 @@ on:
         default: 'latest'
       derive:
         description: 'true=推导新特征码；false=只校验现有特征码能命中什么'
-        type: boolean
+        type: choice
+        options: ['true', 'false']
         required: true
-        default: true
+        default: 'true'
 
 permissions:
   contents: read
@@ -43,19 +44,42 @@ jobs:
           mkdir -p work
           if [ -n "${TAG:-}" ]; then
             if [ "$TAG" = "latest" ]; then
-              TAG=$(gh release list --limit 1 --json tagName --jq '.[0].tagName')
+              TAG=$(gh release list --limit 1 --json tagName --jq '.[0].tagName // empty')
+              if [ -z "$TAG" ]; then
+                cat <<'EOF'
+          ::error::本仓库还没有任何 Release。
+
+          Minecraft.Windows.exe 约 300 MB，放不进仓库，只能挂在 Release 上。
+          请先做这一步（二选一）：
+
+            A. 网页上传
+               仓库 → Releases → Draft a new release
+               Tag 填一个版本号（比如 mc-1.26.65.1）
+               附件里拖入 Minecraft.Windows.exe → Publish release
+
+            B. 命令行
+               gh release create mc-1.26.65.1 "路径\\Minecraft.Windows.exe"
+
+          然后回到 Actions 页面重新运行本 workflow。
+          EOF
+                exit 1
+              fi
               echo "[*] 自动取最新 Release: $TAG"
             fi
             echo "[*] 从 Release $TAG 下载 $TARGET"
             gh release download "$TAG" --pattern "$TARGET" --dir work --clobber
           else
+            if [ ! -f "$TARGET" ]; then
+              echo "::error::仓库里没有 $TARGET，也没指定 from_release。" >&2
+              exit 1
+            fi
             echo "[*] 使用仓库内文件 $TARGET"
             cp "$TARGET" work/
           fi
           ls -la work/
 
       - name: Derive signature
-        if: ${{ inputs.derive }}
+        if: ${{ inputs.derive == 'true' }}
         env:
           TARGET: ${{ inputs.target }}
         run: |
@@ -66,7 +90,7 @@ jobs:
           python3 -c "import json;d=json.load(open('work/signature.json',encoding='utf-8'));print(d['signature']);print(f\"# func_rva=0x{d['func_rva']:X} func_size={d['func_size']} anchors={len(d['anchors'])}\")" | tee work/signature.txt
 
       - name: Scan existing signatures
-        if: ${{ !inputs.derive }}
+        if: ${{ inputs.derive != 'true' }}
         env:
           TARGET: ${{ inputs.target }}
         run: |
