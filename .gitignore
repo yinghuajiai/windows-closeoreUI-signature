@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# 游戏二进制与推导产物（体积大 / 可能侵权，绝不入库）
+*.exe
+*.dll
+*.so
+*.apk
+*.appx
+*.msix
+Minecraft.Windows.exe
+work/
+out/
+*.i64
+*.idb
+*_report.json
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
