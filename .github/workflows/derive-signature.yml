@@ -46,22 +46,19 @@ jobs:
             if [ "$TAG" = "latest" ]; then
               TAG=$(gh release list --limit 1 --json tagName --jq '.[0].tagName // empty')
               if [ -z "$TAG" ]; then
-                cat <<'EOF'
-          ::error::本仓库还没有任何 Release。
-
-          Minecraft.Windows.exe 约 300 MB，放不进仓库，只能挂在 Release 上。
-          请先做这一步（二选一）：
-
-            A. 网页上传
-               仓库 → Releases → Draft a new release
-               Tag 填一个版本号（比如 mc-1.26.65.1）
-               附件里拖入 Minecraft.Windows.exe → Publish release
-
-            B. 命令行
-               gh release create mc-1.26.65.1 "路径\\Minecraft.Windows.exe"
-
-          然后回到 Actions 页面重新运行本 workflow。
-          EOF
+                # 注意：不能用缩进的 heredoc —— <<'EOF' 要求结束符顶格，
+                # 而 YAML 的 run: | 块里整体有缩进，两者冲突。
+                msg="本仓库还没有任何 Release。"
+                msg="$msg\n\nMinecraft.Windows.exe 约 300 MB，放不进仓库，只能挂在 Release 上。"
+                msg="$msg\n请先做这一步（二选一）："
+                msg="$msg\n\n  A. 网页上传"
+                msg="$msg\n     仓库 → Releases → Draft a new release"
+                msg="$msg\n     Tag 填一个版本号（比如 mc-1.26.65.1）"
+                msg="$msg\n     附件里拖入 Minecraft.Windows.exe → Publish release"
+                msg="$msg\n\n  B. 命令行"
+                msg="$msg\n     gh release create mc-1.26.65.1 \"路径/Minecraft.Windows.exe\""
+                msg="$msg\n\n然后回到 Actions 页面重新运行本 workflow。"
+                printf "%b\n" "::error::$msg" >&2
                 exit 1
               fi
               echo "[*] 自动取最新 Release: $TAG"
